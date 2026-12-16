@@ -1,0 +1,63 @@
+services:
+  api:
+    build:
+      context: .
+      target: development
+    ports: ["127.0.0.1:3000:3000"]
+    env_file: .env
+    environment:
+      DB_HOST: mysql
+      MAIL_HOST: mailpit
+    volumes:
+      - .:/app
+      - deps:/app/node_modules
+      - uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports: ["127.0.0.1:3307:3306"]
+    volumes: ["db:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  mysql-e2e:
+    profiles: ["e2e"]
+    image: mysql:8.4
+    tmpfs: ["/var/lib/mysql"]
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: smart_library_e2e
+      MYSQL_USER: e2e
+      MYSQL_PASSWORD: e2e-local
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -u e2e smart_library_e2e -e 'SELECT 1' && mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    environment:
+      PMA_HOST: mysql
+    ports: ["127.0.0.1:8081:80"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+
+volumes:
+  db:
+  deps:
+  uploads:
